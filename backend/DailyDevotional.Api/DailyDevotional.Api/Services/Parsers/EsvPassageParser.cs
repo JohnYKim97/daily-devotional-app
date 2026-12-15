@@ -46,14 +46,19 @@ public static partial class EsvPassageParser
           headingLines.Add(block.Trim());
           pendingHeading = string.Join('\n', headingLines);
         }
-        else if (verses.Count > 0)
+        else
         {
           // A continuation of the previous verse, e.g. a later poetry stanza.
-          verses[^1] = verses[^1] with { Text = verses[^1].Text + "\n" + block.Trim() };
+          AppendToLastVerse(block);
         }
 
         continue;
       }
+
+      // Poetry that starts after a prose line ("Thus says the LORD:") runs on into the next
+      // verse's lines without a blank line between them, so the text before the first
+      // marker still belongs to the previous verse.
+      AppendToLastVerse(block[..markers[0].Index]);
 
       for (var i = 0; i < markers.Count; i++)
       {
@@ -70,24 +75,11 @@ public static partial class EsvPassageParser
         previousVerseNumber = verseNumber;
 
         var footnotes = new List<string>();
-        text = FootnoteMarkerRegex().Replace(text, match =>
-        {
-          // Only the next expected number is a real footnote marker, so ordinary
-          // parenthesised digits in the verse text are left alone.
-          if (int.Parse(match.Groups[1].Value) != nextFootnote || nextFootnote > footnoteBodies.Count)
-          {
-            return match.Value;
-          }
-
-          footnotes.Add(footnoteBodies[nextFootnote - 1]);
-          nextFootnote++;
-          return $"[[{footnotes.Count}]]";
-        });
 
         verses.Add(new ProviderVerse(
           currentChapter,
           verseNumber,
-          text,
+          ReplaceFootnoteMarkers(text, footnotes),
           // The heading belongs to the first verse that follows it.
           i == 0 ? pendingHeading : null,
           footnotes));
@@ -101,6 +93,35 @@ public static partial class EsvPassageParser
     }
 
     return verses;
+
+    void AppendToLastVerse(string text)
+    {
+      if (verses.Count == 0 || string.IsNullOrWhiteSpace(text))
+      {
+        return;
+      }
+
+      var last = verses[^1];
+      verses[^1] = last with { Text = last.Text + "\n" + ReplaceFootnoteMarkers(text.Trim(), last.Footnotes!) };
+    }
+
+    // Replaces "(n)" markers with "[[n]]", n being the position in the verse's own footnote list.
+    string ReplaceFootnoteMarkers(string text, List<string> footnotes)
+    {
+      return FootnoteMarkerRegex().Replace(text, match =>
+      {
+        // Only the next expected number is a real footnote marker, so ordinary
+        // parenthesised digits in the verse text are left alone.
+        if (int.Parse(match.Groups[1].Value) != nextFootnote || nextFootnote > footnoteBodies.Count)
+        {
+          return match.Value;
+        }
+
+        footnotes.Add(footnoteBodies[nextFootnote - 1]);
+        nextFootnote++;
+        return $"[[{footnotes.Count}]]";
+      });
+    }
   }
 
   // After poetry the API indents a heading like the verse text, but sets it off from the
