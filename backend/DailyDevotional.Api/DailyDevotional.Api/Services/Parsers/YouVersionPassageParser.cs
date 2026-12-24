@@ -19,9 +19,10 @@ namespace DailyDevotional.Api.Services.Parsers;
 //
 // Output follows the format the verse list shows for the ESV: [[n]] markers in the text, n
 // being the position in the footnote list, *asterisks* for italics in a note, and headings as
-// lines (title, then subtitles). Poetry lines are joined into one paragraph. The words
-// themselves are kept exactly as supplied (including the NASB's literal asterisks, which are
-// part of its text); only the typography (italics, red letters, small capitals) is not shown.
+// lines (title, then subtitles). Each block of a verse (a poetry line, or a prose paragraph)
+// starts a new line, as the ESV's poetry does. The words themselves are kept exactly as
+// supplied (including the NASB's literal asterisks, which are part of its text); only the
+// typography (italics, red letters, small capitals, the NASB's ¶ paragraph marks) is not shown.
 public static partial class YouVersionPassageParser
 {
   private const char MarkerStart = '\u0001';
@@ -179,13 +180,14 @@ public static partial class YouVersionPassageParser
 
     public void Append(string html) => _text.Append(TagRegex().Replace(html, string.Empty));
 
-    // Poetry is one block per line; lines of a verse run together.
-    public void EndBlock() => _text.Append(' ');
+    // Poetry is one block per line.
+    public void EndBlock() => _text.Append('\n');
 
     public ProviderVerse? Build(List<string> footnotes)
     {
-      var text = WebUtility.HtmlDecode(_text.ToString()).Replace(' ', ' ');
-      text = WhitespaceRegex().Replace(text, " ").Trim();
+      // The NASB marks a new paragraph inside poetry with a ¶.
+      var text = WebUtility.HtmlDecode(_text.ToString()).Replace(' ', ' ').Replace("¶", string.Empty);
+      text = LineBreakRegex().Replace(InlineWhitespaceRegex().Replace(text, " "), "\n").Trim();
 
       if (!MarkerRegex().Replace(text, string.Empty).Any(char.IsLetterOrDigit))
       {
@@ -232,4 +234,11 @@ public static partial class YouVersionPassageParser
 
   [GeneratedRegex(@"\s+")]
   private static partial Regex WhitespaceRegex();
+
+  [GeneratedRegex(@"[^\S\n]+")]
+  private static partial Regex InlineWhitespaceRegex();
+
+  // A line break with any spaces around it, or several in a row (an empty block).
+  [GeneratedRegex(@" ?\n\s*")]
+  private static partial Regex LineBreakRegex();
 }
