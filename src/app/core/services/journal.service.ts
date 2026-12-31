@@ -3,8 +3,10 @@ import { HttpClient } from '@angular/common/http';
 
 import { Journal } from '../models/journal.model';
 import { JournalHistoryEntry } from '../models/journal-history-entry.model';
-import { Observable } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { environment } from '../../../environments/environment';
+
+export type JournalStatus = 'loading' | 'ready' | 'error';
 
 @Injectable({ providedIn: 'root' })
 export class JournalService {
@@ -18,6 +20,11 @@ export class JournalService {
     notes: '',
   });
   readonly journal = this._journal.asReadonly();
+
+  private _status = signal<JournalStatus>('loading');
+  readonly status = this._status.asReadonly();
+
+  private loadSubscription?: Subscription;
 
   getJournalByDate(date: string): Observable<Journal> {
     return this.http.get<Journal>(`${this.apiUrl}/${date}`);
@@ -38,24 +45,27 @@ export class JournalService {
   }
 
   loadJournalForDate(date: string): void {
-    this.getJournalByDate(date).subscribe({
+    // Cancel the previous load so a late response can't replace the current day.
+    this.loadSubscription?.unsubscribe();
+
+    // Clear the previous day's entry so it can't be shown or saved under this date.
+    this.setJournal({ id: 0, date, favoriteVerse: null, notes: '' });
+    this._status.set('loading');
+
+    this.loadSubscription = this.getJournalByDate(date).subscribe({
       next: (journal) => {
         this.setJournal(journal);
+        this._status.set('ready');
       },
       error: (err) => {
+        // A 404 means there is no entry for this day yet.
         if (err.status === 404) {
-          const emptyJournal: Journal = {
-            id: 0,
-            date: date,
-            favoriteVerse: null,
-            notes: '',
-          };
-
-          this.setJournal(emptyJournal);
-
+          this._status.set('ready');
           return;
         }
+
         console.error('Error loading journal: ', err);
+        this._status.set('error');
       },
     });
   }

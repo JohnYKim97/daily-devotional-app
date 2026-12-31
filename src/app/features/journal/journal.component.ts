@@ -31,10 +31,12 @@ export class JournalComponent {
   readonly reading = this.readingStateService.reading;
 
   journal = this.journalService.journal;
+  protected readonly status = this.journalService.status;
   selectedVerseNumber = signal<number | null>(null);
   saved = signal(false);
   notes = signal('');
   protected readonly isNotesEmpty = computed(() => this.notes().trim().length === 0);
+  protected readonly canSave = computed(() => this.status() === 'ready' && !this.isNotesEmpty());
 
   protected readonly isExpanded = signal(false);
   protected readonly sheetHeightPx = signal(0);
@@ -84,7 +86,15 @@ export class JournalComponent {
     }
   }
 
+  protected retryLoad(): void {
+    this.journalService.loadJournalForDate(this.dateService.selectedDate());
+  }
+
   saveJournal(): void {
+    if (this.status() !== 'ready') {
+      return;
+    }
+
     if (this.isNotesEmpty()) {
       this.notificationService.show('Notes cannot be empty.', 'error');
       return;
@@ -102,10 +112,13 @@ export class JournalComponent {
 
     request$.subscribe({
       next: (savedJournal) => {
+        // The user moved to another day while this was saving.
+        if (journal.date !== this.dateService.selectedDate()) {
+          return;
+        }
+
         this.journalService.setJournal(savedJournal);
         this.showSavedMessage();
-
-        console.log('Journal saved: ', savedJournal);
       },
       error: (error) => {
         console.error('Error saving journal ', error);

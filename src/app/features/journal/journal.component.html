@@ -42,6 +42,7 @@
       <label for="favoriteVerse">Favorite verse</label>
       <select
         id="favoriteVerse"
+        [disabled]="status() !== 'ready'"
         [ngModel]="selectedVerseNumber()"
         (ngModelChange)="selectedVerseNumber.set($event)"
       >
@@ -59,8 +60,16 @@
     </section>
   }
 
+  @if (status() === 'error') {
+    <div class="journal-error" role="alert">
+      <p>Could not load your notes for this day.</p>
+      <button type="button" (click)="retryLoad()">Try again</button>
+    </div>
+  }
+
   <section class="notes-section">
     <textarea
+      [readonly]="status() !== 'ready'"
       [ngModel]="notes()"
       (ngModelChange)="notes.set($event)"
       maxlength="10000"
@@ -71,13 +80,13 @@
 
   <div class="journal-actions">
     @if (journal().id) {
-      <button type="button" class="share-btn" (click)="shareJournal()">Share</button>
+      <button type="button" class="journal-share-btn" (click)="shareJournal()">Share</button>
     }
 
     <button
       type="button"
       class="save-btn"
-      [attr.aria-disabled]="isNotesEmpty()"
+      [attr.aria-disabled]="!canSave()"
       (click)="saveJournal()"
     >
       {{ saved() ? 'Saved!' : 'Save' }}
