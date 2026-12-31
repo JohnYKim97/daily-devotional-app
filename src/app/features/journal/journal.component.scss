@@ -63,6 +63,34 @@
   margin: 0;
 }
 
+.journal-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: var(--color-error);
+  background: var(--color-error-wash);
+  border-radius: var(--radius-control);
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    font: inherit;
+    font-weight: 700;
+    color: inherit;
+    background: none;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+}
+
 .notes-section {
   display: flex;
   flex-direction: column;
@@ -90,7 +118,7 @@
   margin-top: 4px;
 }
 
-.share-btn {
+.journal-share-btn {
   background: var(--color-surface);
   color: var(--color-text-muted);
   border: 1px solid var(--color-border);
